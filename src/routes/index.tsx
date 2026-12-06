@@ -336,7 +336,6 @@ function Index() {
             >
               + Adicionar pergunta ({form.questions.length}/{LIMITS.questions})
             </button>
-            \n
             <div className="mt-8 rounded-2xl border-2 border-foreground bg-secondary p-5 sm:p-6">
               <h3 className="font-display text-2xl">Levar para o Google Forms</h3>
               <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
