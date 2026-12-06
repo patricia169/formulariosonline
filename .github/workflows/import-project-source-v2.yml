@@ -57,14 +57,21 @@ jobs:
           s = s.replace('className="mt-4 w-full rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground disabled:opacity-50 sm:w-auto"', 'className="mt-5 min-h-12 w-full rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition-transform hover:-translate-y-0.5 disabled:opacity-50 sm:w-auto"', 1)
           s = s.replace('className="rounded-xl border border-border bg-card p-4 sm:p-5"', 'className="rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/40 sm:p-5"', 1)
           new_type = '''<select aria-label={"Tipo da pergunta " + (i + 1)} value={q.type} onChange={(e) => { const type = e.target.value as Question["type"]; updateQ(i, { type, options: ["multiple", "checkbox", "dropdown"].includes(type) ? (q.options.length ? q.options : ["Opção 1", "Opção 2"]) : [] }); }} className="max-w-40 rounded-lg border border-border bg-muted px-2 py-1 text-xs text-foreground">{Object.entries(TYPE_LABELS).map(([type, label]) => <option key={type} value={type}>{label}</option>)}</select>'''
-          s, n = re.subn(r'<span className="shrink-0 rounded bg-accent px-2 py-0\\.5 text-xs text-accent-foreground">.*?</span>', new_type, s, count=1, flags=re.S)
-          if n != 1: raise SystemExit('Não foi possível atualizar o tipo das perguntas.')
+          start = s.find('<span className="shrink-0 rounded bg-accent')
+          end = s.find('</span>', start) + len('</span>')
+          if start < 0 or end < len('</span>'): raise SystemExit('Não foi possível localizar o seletor do tipo.')
+          s = s[:start] + new_type + s[end:]
           new_title = '''<input aria-label={"Pergunta " + (i + 1)} value={q.title} maxLength={LIMITS.title} onChange={(e) => updateQ(i, { title: e.target.value })} className="min-w-0 w-full rounded-lg bg-transparent px-2 py-1 font-medium outline-hidden focus:bg-muted/60 focus:ring-2 focus:ring-primary" />'''
-          s, n = re.subn(r'<input\\s+aria-label=\\{`Pergunta \\$\\{i \\+ 1\\}`\\}\\s+defaultValue=\\{q.title\\}\\s+maxLength=\\{LIMITS.title\\}\\s+onBlur=\\{\\(e\\) => updateQ\\(i, \\{ title: e.target.value \\}\\)\\}\\s+className="min-w-0 bg-transparent font-medium outline-hidden focus:ring-2 focus:ring-primary"\\s*/>', new_title, s, count=1, flags=re.S)
-          if n != 1: raise SystemExit('Não foi possível habilitar a edição dos títulos das perguntas.')
+          field = s.find('defaultValue={q.title}')
+          start = s.rfind('<input', 0, field)
+          end = s.find('/>', field) + 2
+          if field < 0 or start < 0 or end < 2: raise SystemExit('Não foi possível localizar o título da pergunta.')
+          s = s[:start] + new_title + s[end:]
           new_options = '''{["multiple", "checkbox", "dropdown"].includes(q.type) && (<div className="mt-4 rounded-xl bg-muted/50 p-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alternativas</p><ul className="space-y-2">{q.options.map((o, j) => <li key={j} className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="text-muted-foreground">○</span><input aria-label={"Alternativa " + (j + 1)} value={o} maxLength={LIMITS.title} onChange={(e) => updateQ(i, { options: q.options.map((option, index) => index === j ? e.target.value : option) })} className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm" /><button type="button" onClick={() => updateQ(i, { options: q.options.filter((_, index) => index !== j) })} aria-label={"Remover alternativa " + (j + 1)} className="rounded-lg px-2 py-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">×</button></li>)}</ul><button type="button" disabled={q.options.length >= LIMITS.options} onClick={() => updateQ(i, { options: [...q.options, "Opção " + (q.options.length + 1)] })} className="mt-3 text-xs font-semibold text-primary hover:underline disabled:opacity-40">+ Adicionar alternativa</button></div>)}'''
-          s, n = re.subn(r'\\{q\\.options\\.length > 0 && \\(\\s*<ul className="mt-3 space-y-1 text-sm text-muted-foreground">.*?</ul>\\s*\\)\\}', lambda _: new_options, s, count=1, flags=re.S)
-          if n != 1: raise SystemExit('Não foi possível habilitar a edição das alternativas.')
+          start = s.find('{q.options.length > 0 && (')
+          end = s.find(')}', start) + 2
+          if start < 0 or end < 2: raise SystemExit('Não foi possível localizar as alternativas.')
+          s = s[:start] + new_options + s[end:]
           marker = '  const moveQ = (i: number, d: -1 | 1) =>' 
           if marker not in s: raise SystemExit('Função de ordenação não encontrada.')
           add_code = '''  const addQ = () => setForm((f) => f && f.questions.length < LIMITS.questions ? { ...f, questions: [...f.questions, { title: "Nova pergunta", type: "short", required: false, options: [] }] } : f);
