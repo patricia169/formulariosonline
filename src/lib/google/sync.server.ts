@@ -94,17 +94,15 @@ export async function syncLink(
         response_count: count ?? 0,
       })
       .eq("id", link.id);
-    await db
-      .from("google_sync_runs")
-      .insert({
-        user_id: userId,
-        link_id: link.id,
-        trigger,
-        status: "success",
-        imported_count: inserted,
-        started_at: started,
-        finished_at: new Date().toISOString(),
-      });
+    await db.from("google_sync_runs").insert({
+      user_id: userId,
+      link_id: link.id,
+      trigger,
+      status: "success",
+      imported_count: inserted,
+      started_at: started,
+      finished_at: new Date().toISOString(),
+    });
     return { inserted };
   } catch (e) {
     const msg =
@@ -113,17 +111,15 @@ export async function syncLink(
         : "Falha ao falar com o Google. Tentaremos de novo.";
     console.error("syncLink failed", e);
     await db.from("google_form_links").update({ last_error: msg }).eq("id", link.id);
-    await db
-      .from("google_sync_runs")
-      .insert({
-        user_id: userId,
-        link_id: link.id,
-        trigger,
-        status: "error",
-        message: msg,
-        started_at: started,
-        finished_at: new Date().toISOString(),
-      });
+    await db.from("google_sync_runs").insert({
+      user_id: userId,
+      link_id: link.id,
+      trigger,
+      status: "error",
+      message: msg,
+      started_at: started,
+      finished_at: new Date().toISOString(),
+    });
     throw new Error(msg);
   }
 }

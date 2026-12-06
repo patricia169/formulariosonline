@@ -73,7 +73,18 @@ function Index() {
     );
   const removeQ = (i: number) =>
     setForm((f) => f && { ...f, questions: f.questions.filter((_, j) => j !== i) });
-  const addQ = () => setForm((f) => f && f.questions.length < LIMITS.questions ? { ...f, questions: [...f.questions, { title: "Nova pergunta", type: "short", required: false, options: [] }] } : f);
+  const addQ = () =>
+    setForm((f) =>
+      f && f.questions.length < LIMITS.questions
+        ? {
+            ...f,
+            questions: [
+              ...f.questions,
+              { title: "Nova pergunta", type: "short", required: false, options: [] },
+            ],
+          }
+        : f,
+    );
   const moveQ = (i: number, d: -1 | 1) =>
     setForm((f) => {
       if (!f) return f;
@@ -200,10 +211,85 @@ function Index() {
                   className="rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/40 sm:p-5"
                 >
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-                    <input aria-label={"Pergunta " + (i + 1)} value={q.title} maxLength={LIMITS.title} onChange={(e) => updateQ(i, { title: e.target.value })} className="min-w-0 w-full rounded-lg bg-transparent px-2 py-1 font-medium outline-hidden focus:bg-muted/60 focus:ring-2 focus:ring-primary" />
-                    <select aria-label={"Tipo da pergunta " + (i + 1)} value={q.type} onChange={(e) => { const type = e.target.value as Question["type"]; updateQ(i, { type, options: ["multiple", "checkbox", "dropdown"].includes(type) ? (q.options.length ? q.options : ["Opção 1", "Opção 2"]) : [] }); }} className="max-w-40 rounded-lg border border-border bg-muted px-2 py-1 text-xs text-foreground">{Object.entries(TYPE_LABELS).map(([type, label]) => <option key={type} value={type}>{label}</option>)}</select>
+                    <input
+                      aria-label={"Pergunta " + (i + 1)}
+                      value={q.title}
+                      maxLength={LIMITS.title}
+                      onChange={(e) => updateQ(i, { title: e.target.value })}
+                      className="min-w-0 w-full rounded-lg bg-transparent px-2 py-1 font-medium outline-hidden focus:bg-muted/60 focus:ring-2 focus:ring-primary"
+                    />
+                    <select
+                      aria-label={"Tipo da pergunta " + (i + 1)}
+                      value={q.type}
+                      onChange={(e) => {
+                        const type = e.target.value as Question["type"];
+                        updateQ(i, {
+                          type,
+                          options: ["multiple", "checkbox", "dropdown"].includes(type)
+                            ? q.options.length
+                              ? q.options
+                              : ["Opção 1", "Opção 2"]
+                            : [],
+                        });
+                      }}
+                      className="max-w-40 rounded-lg border border-border bg-muted px-2 py-1 text-xs text-foreground"
+                    >
+                      {Object.entries(TYPE_LABELS).map(([type, label]) => (
+                        <option key={type} value={type}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  {["multiple", "checkbox", "dropdown"].includes(q.type) && (<div className="mt-4 rounded-xl bg-muted/50 p-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alternativas</p><ul className="space-y-2">{q.options.map((o, j) => <li key={j} className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="text-muted-foreground">○</span><input aria-label={"Alternativa " + (j + 1)} value={o} maxLength={LIMITS.title} onChange={(e) => updateQ(i, { options: q.options.map((option, index) => index === j ? e.target.value : option) })} className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm" /><button type="button" onClick={() => updateQ(i, { options: q.options.filter((_, index) => index !== j) })} aria-label={"Remover alternativa " + (j + 1)} className="rounded-lg px-2 py-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">×</button></li>)}</ul><button type="button" disabled={q.options.length >= LIMITS.options} onClick={() => updateQ(i, { options: [...q.options, "Opção " + (q.options.length + 1)] })} className="mt-3 text-xs font-semibold text-primary hover:underline disabled:opacity-40">+ Adicionar alternativa</button></div>)}
+                  {["multiple", "checkbox", "dropdown"].includes(q.type) && (
+                    <div className="mt-4 rounded-xl bg-muted/50 p-3">
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Alternativas
+                      </p>
+                      <ul className="space-y-2">
+                        {q.options.map((o, j) => (
+                          <li key={j} className="flex min-w-0 items-center gap-2">
+                            <span aria-hidden="true" className="text-muted-foreground">
+                              ○
+                            </span>
+                            <input
+                              aria-label={"Alternativa " + (j + 1)}
+                              value={o}
+                              maxLength={LIMITS.title}
+                              onChange={(e) =>
+                                updateQ(i, {
+                                  options: q.options.map((option, index) =>
+                                    index === j ? e.target.value : option,
+                                  ),
+                                })
+                              }
+                              className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateQ(i, { options: q.options.filter((_, index) => index !== j) })
+                              }
+                              aria-label={"Remover alternativa " + (j + 1)}
+                              className="rounded-lg px-2 py-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              ×
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                      <button
+                        type="button"
+                        disabled={q.options.length >= LIMITS.options}
+                        onClick={() =>
+                          updateQ(i, { options: [...q.options, "Opção " + (q.options.length + 1)] })
+                        }
+                        className="mt-3 text-xs font-semibold text-primary hover:underline disabled:opacity-40"
+                      >
+                        + Adicionar alternativa
+                      </button>
+                    </div>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                     <label className="flex items-center gap-1.5">
                       <input
@@ -242,8 +328,16 @@ function Index() {
                 </li>
               ))}
             </ol>
-
-            <button type="button" onClick={addQ} disabled={form.questions.length >= LIMITS.questions} className="mt-4 w-full rounded-xl border border-dashed border-primary/60 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-40">+ Adicionar pergunta ({form.questions.length}/{LIMITS.questions})</button>\n<div className="mt-8 rounded-2xl border-2 border-foreground bg-secondary p-5 sm:p-6">
+            <button
+              type="button"
+              onClick={addQ}
+              disabled={form.questions.length >= LIMITS.questions}
+              className="mt-4 w-full rounded-xl border border-dashed border-primary/60 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-40"
+            >
+              + Adicionar pergunta ({form.questions.length}/{LIMITS.questions})
+            </button>
+            \n
+            <div className="mt-8 rounded-2xl border-2 border-foreground bg-secondary p-5 sm:p-6">
               <h3 className="font-display text-2xl">Levar para o Google Forms</h3>
               <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
                 <li>
