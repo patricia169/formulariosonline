@@ -1,0 +1,110 @@
+name: Importar projeto Formulista
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-project-source-v2.yml"
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair e modernizar
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/formulista-source
+          unzip -q lovable-project-66c828d3.zip -d /tmp/formulista-source
+          rsync -a --exclude='.env' /tmp/formulista-source/ ./
+          rm -f lovable-project-66c828d3.zip 'index(1).tsx'
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          theme = Path('src/components/theme-toggle.tsx')
+          s = theme.read_text().replace('t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches', 't?t==="dark":true')
+          theme.write_text(s)
+
+          css = Path('src/styles.css')
+          s = css.read_text()
+          s = s.replace('--background: oklch(0.13 0.005 290);', '--background: oklch(0.105 0.008 285);')
+          s = s.replace('--card: oklch(0.2 0.008 290);', '--card: oklch(0.17 0.01 285);')
+          s = s.replace('--popover: oklch(0.2 0.008 290);', '--popover: oklch(0.18 0.01 285);')
+          s = s.replace('--secondary: oklch(0.24 0.01 290);', '--secondary: oklch(0.22 0.012 285);')
+          s = s.replace('--muted: oklch(0.26 0.008 290);', '--muted: oklch(0.22 0.01 285);')
+          s += '''
+
+          /* Acessibilidade e ergonomia em telas pequenas. */
+          html { scroll-behavior: smooth; }
+          body { min-width: 320px; min-height: 100vh; background-image: radial-gradient(ellipse at 12% 0%, color-mix(in oklch, var(--color-primary) 11%, transparent), transparent 38rem); background-attachment: fixed; }
+          ::selection { background: color-mix(in oklch, var(--color-primary) 35%, transparent); }
+          :where(button, a, input, textarea, select):focus-visible { outline: 2px solid var(--color-ring); outline-offset: 3px; }
+          button:disabled { cursor: not-allowed; }
+          input, textarea, select { min-width: 0; }
+          @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
+          '''
+          css.write_text(s)
+
+          home = Path('src/routes/index.tsx')
+          s = home.read_text()
+          s = s.replace('max-w-3xl px-4 py-10 sm:px-5 sm:py-20', 'max-w-4xl px-4 py-8 sm:px-6 sm:py-16', 1)
+          s = re.sub(r'<p className="pr-28 font-mono text-xs uppercase tracking-\\[0.2em\\] text-primary">\\s*Formulista\\s*</p>', '<header className="mb-12 flex flex-wrap items-center justify-between gap-4 pr-28 sm:pr-32"><Link to="/" className="font-mono text-sm font-bold uppercase tracking-[0.22em] text-primary">Formulista.</Link><nav aria-label="Navegação principal" className="flex flex-wrap items-center gap-2 text-xs font-semibold sm:gap-3 sm:text-sm"><Link to="/integracoes/google-forms" className="rounded-full border border-border px-3 py-2 hover:border-primary hover:text-primary">Google Forms</Link><Link to="/entrar" className="rounded-full bg-primary px-3 py-2 text-primary-foreground">Minha conta</Link></nav></header>', s, count=1)
+          s = s.replace('className="mt-3 font-display text-3xl leading-tight sm:text-6xl"', 'className="mt-3 max-w-3xl font-display text-4xl leading-[1.08] tracking-tight sm:text-6xl"', 1)
+          s = s.replace('className="mt-8 rounded-2xl border-2 border-foreground bg-card p-4 shadow-[6px_6px_0_var(--color-hard-shadow)] sm:mt-10"', 'className="mt-9 rounded-3xl border border-border bg-card/90 p-4 shadow-2xl shadow-black/10 backdrop-blur sm:mt-12 sm:p-7"', 1)
+          s = s.replace('className="mt-2 w-full resize-none rounded-lg bg-muted p-3 outline-hidden focus:ring-2 focus:ring-primary"', 'className="mt-3 w-full resize-y rounded-2xl border border-border bg-muted/70 p-4 leading-6 outline-hidden placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/30"', 1)
+          s = s.replace('className="mt-4 w-full rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground disabled:opacity-50 sm:w-auto"', 'className="mt-5 min-h-12 w-full rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition-transform hover:-translate-y-0.5 disabled:opacity-50 sm:w-auto"', 1)
+          s = s.replace('className="rounded-xl border border-border bg-card p-4 sm:p-5"', 'className="rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/40 sm:p-5"', 1)
+          new_type = '''<select aria-label={"Tipo da pergunta " + (i + 1)} value={q.type} onChange={(e) => { const type = e.target.value as Question["type"]; updateQ(i, { type, options: ["multiple", "checkbox", "dropdown"].includes(type) ? (q.options.length ? q.options : ["Opção 1", "Opção 2"]) : [] }); }} className="max-w-40 rounded-lg border border-border bg-muted px-2 py-1 text-xs text-foreground">{Object.entries(TYPE_LABELS).map(([type, label]) => <option key={type} value={type}>{label}</option>)}</select>'''
+          s, n = re.subn(r'<span className="shrink-0 rounded bg-accent px-2 py-0\\.5 text-xs text-accent-foreground">.*?</span>', new_type, s, count=1, flags=re.S)
+          if n != 1: raise SystemExit('Não foi possível atualizar o tipo das perguntas.')
+          new_title = '''<input aria-label={"Pergunta " + (i + 1)} value={q.title} maxLength={LIMITS.title} onChange={(e) => updateQ(i, { title: e.target.value })} className="min-w-0 w-full rounded-lg bg-transparent px-2 py-1 font-medium outline-hidden focus:bg-muted/60 focus:ring-2 focus:ring-primary" />'''
+          s, n = re.subn(r'<input\\s+aria-label=\\{`Pergunta \\$\\{i \\+ 1\\}`\\}\\s+defaultValue=\\{q.title\\}\\s+maxLength=\\{LIMITS.title\\}\\s+onBlur=\\{\\(e\\) => updateQ\\(i, \\{ title: e.target.value \\}\\)\\}\\s+className="min-w-0 bg-transparent font-medium outline-hidden focus:ring-2 focus:ring-primary"\\s*/>', new_title, s, count=1, flags=re.S)
+          if n != 1: raise SystemExit('Não foi possível habilitar a edição dos títulos das perguntas.')
+          new_options = '''{["multiple", "checkbox", "dropdown"].includes(q.type) && (<div className="mt-4 rounded-xl bg-muted/50 p-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alternativas</p><ul className="space-y-2">{q.options.map((o, j) => <li key={j} className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="text-muted-foreground">○</span><input aria-label={"Alternativa " + (j + 1)} value={o} maxLength={LIMITS.title} onChange={(e) => updateQ(i, { options: q.options.map((option, index) => index === j ? e.target.value : option) })} className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm" /><button type="button" onClick={() => updateQ(i, { options: q.options.filter((_, index) => index !== j) })} aria-label={"Remover alternativa " + (j + 1)} className="rounded-lg px-2 py-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">×</button></li>)}</ul><button type="button" disabled={q.options.length >= LIMITS.options} onClick={() => updateQ(i, { options: [...q.options, "Opção " + (q.options.length + 1)] })} className="mt-3 text-xs font-semibold text-primary hover:underline disabled:opacity-40">+ Adicionar alternativa</button></div>)}'''
+          s, n = re.subn(r'\\{q\\.options\\.length > 0 && \\(\\s*<ul className="mt-3 space-y-1 text-sm text-muted-foreground">.*?</ul>\\s*\\)\\}', lambda _: new_options, s, count=1, flags=re.S)
+          if n != 1: raise SystemExit('Não foi possível habilitar a edição das alternativas.')
+          marker = '  const moveQ = (i: number, d: -1 | 1) =>' 
+          if marker not in s: raise SystemExit('Função de ordenação não encontrada.')
+          add_code = '''  const addQ = () => setForm((f) => f && f.questions.length < LIMITS.questions ? { ...f, questions: [...f.questions, { title: "Nova pergunta", type: "short", required: false, options: [] }] } : f);
+          '''
+          s = s.replace(marker, add_code + marker, 1)
+          export_marker = '<div className="mt-8 rounded-2xl border-2 border-foreground bg-secondary p-5 sm:p-6">'
+          if export_marker not in s: raise SystemExit('Área de exportação não encontrada.')
+          s = s.replace(export_marker, '<button type="button" onClick={addQ} disabled={form.questions.length >= LIMITS.questions} className="mt-4 w-full rounded-xl border border-dashed border-primary/60 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-40">+ Adicionar pergunta ({form.questions.length}/{LIMITS.questions})</button>\\n' + export_marker, 1)
+          home.write_text(s)
+
+          ignore = Path('.gitignore')
+          ignore.write_text(ignore.read_text() + '\\n# Arquivos locais e credenciais\\n.env\\n.env.*\\n!.env.example\\n')
+          Path('.env.example').write_text('# Configure no ambiente de hospedagem. Nunca publique credenciais reais.\\nSUPABASE_PROJECT_ID=\\nSUPABASE_PUBLISHABLE_KEY=\\nSUPABASE_URL=\\nVITE_SUPABASE_PROJECT_ID=\\nVITE_SUPABASE_PUBLISHABLE_KEY=\\nVITE_SUPABASE_URL=\\nGOOGLE_OAUTH_CLIENT_ID=\\nGOOGLE_OAUTH_CLIENT_SECRET=\\n')
+          Path('README.md').write_text('''# Formulista
+
+          Crie formulários com IA, edite perguntas e alternativas e exporte para o Google Forms. Inclui importação de formulários e sincronização de respostas com uma conta Google.
+
+          ## Desenvolvimento
+          Requer Bun compatível com o lockfile.
+          ```sh
+          bun install --frozen-lockfile
+          bun run dev
+          ```
+
+          ## Verificações
+          ```sh
+          bun run lint
+          bun run test
+          bun run build
+          ```
+
+          Configure os segredos de Supabase, Lovable AI Gateway e Google OAuth no ambiente de hospedagem. Nunca publique `.env` ou credenciais.
+          ''')
+          Path('public/favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#17151f"/><path d="M18 15h28v7H18zm0 13h28v5H18zm0 11h19v5H18z" fill="#b99aff"/><path d="M42 39l4 4 8-9" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/></svg>')
+          root = Path('src/routes/__root.tsx')
+          root.write_text(root.read_text().replace('{ rel: "icon", href: "/favicon.ico", type: "image/x-icon" },', '{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },'))
+          PY
+          rm -f .github/workflows/import-project-source.yml .github/workflows/import-project-source-v2.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Moderniza o Formulista e importa o código-fonte completo"
+          git push
