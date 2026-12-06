@@ -108,3 +108,4 @@ jobs:
           git add -A
           git commit -m "Moderniza o Formulista e importa o código-fonte completo"
           git push
+# Dispara a importação do projeto completo.
