@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { generateForm } from "../lib/forms.functions";
-import { LIMITS, TYPE_LABELS, type GeneratedForm, type Question } from "../lib/form-schema";
+import { LIMITS, TYPE_LABELS, formSchema, normalizeForm, type GeneratedForm, type Question } from "../lib/form-schema";
 import { toAppsScript, toPlainText } from "../lib/apps-script";
 
 export const Route = createFileRoute("/")({
@@ -38,6 +38,8 @@ function Index() {
   const [copied, setCopied] = useState<string | null>(null);
   const [manual, setManual] = useState<string | null>(null);
   const resultRef = useRef<HTMLElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const gen = useServerFn(generateForm);
   const m = useMutation({
     mutationFn: gen,
@@ -53,6 +55,44 @@ function Index() {
   const tooShort = len < LIMITS.prompt.min;
   const submit = () => {
     if (!tooShort && !m.isPending) m.mutate({ data: { prompt } });
+  };
+
+  const downloadBackup = () => {
+    if (!form) return;
+    const blob = new Blob([JSON.stringify(form, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${(form.title || "formulario").trim().replace(/[^a-z0-9-_]+/gi, "-").slice(0, 60)}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const restoreBackup = async (file?: File) => {
+    setImportError(null);
+    if (!file) return;
+    if (file.size > 1_000_000) {
+      setImportError("O arquivo é muito grande. Selecione um JSON de até 1 MB.");
+      return;
+    }
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      const result = formSchema.safeParse(parsed);
+      if (!result.success) {
+        setImportError("Esse arquivo não parece ser um backup válido do Formulista.");
+        return;
+      }
+      setForm(normalizeForm(result.data));
+      setPrompt("");
+      setManual(null);
+      setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
+    } catch {
+      setImportError("Não foi possível ler o arquivo. Verifique se ele é um JSON válido.");
+    } finally {
+      if (importRef.current) importRef.current.value = "";
+    }
   };
 
   const copy = async (key: string, text: string) => {
@@ -360,6 +400,13 @@ function Index() {
                 <li>Autorize o acesso. O formulário aparece no seu Google Drive.</li>
               </ol>
               <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <button type="button" onClick={downloadBackup} className="rounded-lg border border-foreground px-4 py-2 font-semibold">
+                  Baixar backup (.json)
+                </button>
+                <button type="button" onClick={() => importRef.current?.click()} className="rounded-lg border border-foreground px-4 py-2 font-semibold">
+                  Restaurar backup
+                </button>
+                <input ref={importRef} type="file" accept="application/json,.json" aria-label="Selecionar backup JSON" className="hidden" onChange={(e) => void restoreBackup(e.target.files?.[0])} />
                 <button
                   type="button"
                   onClick={() => copy("script", toAppsScript(form))}
@@ -386,6 +433,7 @@ function Index() {
                   Novo formulário
                 </button>
               </div>
+              {importError && <p role="alert" className="mt-3 text-sm text-destructive">{importError}</p>}
               {manual && (
                 <div className="mt-4">
                   <p className="text-sm">
