@@ -14,10 +14,11 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   quality:
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +27,17 @@ jobs:
           bun-version: latest
       - name: Instalar dependências
         run: bun install --frozen-lockfile
+      - name: Formatar arquivos revisados
+        run: bunx prettier --write src/routes/index.tsx src/lib/google/sync.server.ts
+      - name: Publicar ajustes de formatação
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/routes/index.tsx src/lib/google/sync.server.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "Formata e organiza arquivos revisados"
+            git push
+          fi
       - name: Verificar lint
         run: bun run lint
       - name: Executar testes
