@@ -73,6 +73,7 @@ function Index() {
     );
   const removeQ = (i: number) =>
     setForm((f) => f && { ...f, questions: f.questions.filter((_, j) => j !== i) });
+  const addQ = () => setForm((f) => f && f.questions.length < LIMITS.questions ? { ...f, questions: [...f.questions, { title: "Nova pergunta", type: "short", required: false, options: [] }] } : f);
   const moveQ = (i: number, d: -1 | 1) =>
     setForm((f) => {
       if (!f) return f;
@@ -87,11 +88,11 @@ function Index() {
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-3xl px-4 py-10 sm:px-5 sm:py-20">
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-16">
         <p className="pr-28 font-mono text-xs uppercase tracking-[0.2em] text-primary">
           Formulista
         </p>
-        <h1 className="mt-3 font-display text-3xl leading-tight sm:text-6xl">
+        <h1 className="mt-3 max-w-3xl font-display text-4xl leading-[1.08] tracking-tight sm:text-6xl">
           Diga o que quer perguntar. <em className="text-primary">A IA monta o formulário.</em>
         </h1>
         <p className="mt-4 max-w-xl text-muted-foreground">
@@ -100,7 +101,7 @@ function Index() {
         </p>
 
         <form
-          className="mt-8 rounded-2xl border-2 border-foreground bg-card p-4 shadow-[6px_6px_0_var(--color-hard-shadow)] sm:mt-10"
+          className="mt-9 rounded-3xl border border-border bg-card/90 p-4 shadow-2xl shadow-black/10 backdrop-blur sm:mt-12 sm:p-7"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
@@ -117,7 +118,7 @@ function Index() {
             maxLength={LIMITS.prompt.max}
             aria-describedby="prompt-help"
             placeholder="Ex.: pesquisa de satisfação para alunos de um curso online"
-            className="mt-2 w-full resize-none rounded-lg bg-muted p-3 outline-hidden focus:ring-2 focus:ring-primary"
+            className="mt-3 w-full resize-y rounded-2xl border border-border bg-muted/70 p-4 leading-6 outline-hidden placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/30"
           />
           <p
             id="prompt-help"
@@ -150,7 +151,7 @@ function Index() {
           <button
             type="submit"
             disabled={m.isPending || tooShort}
-            className="mt-4 w-full rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground disabled:opacity-50 sm:w-auto"
+            className="mt-5 min-h-12 w-full rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition-transform hover:-translate-y-0.5 disabled:opacity-50 sm:w-auto"
           >
             {m.isPending ? "Criando…" : form ? "Gerar novamente" : "Gerar formulário"}
           </button>
@@ -196,25 +197,13 @@ function Index() {
               {form.questions.map((q, i) => (
                 <li
                   key={`${i}-${q.title}`}
-                  className="rounded-xl border border-border bg-card p-4 sm:p-5"
+                  className="rounded-2xl border border-border bg-card p-4 shadow-sm transition-colors hover:border-primary/40 sm:p-5"
                 >
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-                    <input
-                      aria-label={`Pergunta ${i + 1}`}
-                      defaultValue={q.title}
-                      maxLength={LIMITS.title}
-                      onBlur={(e) => updateQ(i, { title: e.target.value })}
-                      className="min-w-0 bg-transparent font-medium outline-hidden focus:ring-2 focus:ring-primary"
-                    />
-                    <span className="shrink-0 rounded bg-accent px-2 py-0.5 text-xs text-accent-foreground">
-                      {TYPE_LABELS[q.type]}
-                    </span>
+                    <input aria-label={"Pergunta " + (i + 1)} value={q.title} maxLength={LIMITS.title} onChange={(e) => updateQ(i, { title: e.target.value })} className="min-w-0 w-full rounded-lg bg-transparent px-2 py-1 font-medium outline-hidden focus:bg-muted/60 focus:ring-2 focus:ring-primary" />
+                    <select aria-label={"Tipo da pergunta " + (i + 1)} value={q.type} onChange={(e) => { const type = e.target.value as Question["type"]; updateQ(i, { type, options: ["multiple", "checkbox", "dropdown"].includes(type) ? (q.options.length ? q.options : ["Opção 1", "Opção 2"]) : [] }); }} className="max-w-40 rounded-lg border border-border bg-muted px-2 py-1 text-xs text-foreground">{Object.entries(TYPE_LABELS).map(([type, label]) => <option key={type} value={type}>{label}</option>)}</select>
                   </div>
-                  {q.options.length > 0 && (
-                    <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-                      {q.options.map((o, j) => (
-                        <li key={j}>○ {o}</li>
-                      ))}
+                  {["multiple", "checkbox", "dropdown"].includes(q.type) && (<div className="mt-4 rounded-xl bg-muted/50 p-3"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alternativas</p><ul className="space-y-2">{q.options.map((o, j) => <li key={j} className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className="text-muted-foreground">○</span><input aria-label={"Alternativa " + (j + 1)} value={o} maxLength={LIMITS.title} onChange={(e) => updateQ(i, { options: q.options.map((option, index) => index === j ? e.target.value : option) })} className="min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm" /><button type="button" onClick={() => updateQ(i, { options: q.options.filter((_, index) => index !== j) })} aria-label={"Remover alternativa " + (j + 1)} className="rounded-lg px-2 py-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive">×</button></li>)}</ul><button type="button" disabled={q.options.length >= LIMITS.options} onClick={() => updateQ(i, { options: [...q.options, "Opção " + (q.options.length + 1)] })} className="mt-3 text-xs font-semibold text-primary hover:underline disabled:opacity-40">+ Adicionar alternativa</button></div>)}
                     </ul>
                   )}
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
@@ -256,7 +245,7 @@ function Index() {
               ))}
             </ol>
 
-            <div className="mt-8 rounded-2xl border-2 border-foreground bg-secondary p-5 sm:p-6">
+            <button type="button" onClick={addQ} disabled={form.questions.length >= LIMITS.questions} className="mt-4 w-full rounded-xl border border-dashed border-primary/60 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-40">+ Adicionar pergunta ({form.questions.length}/{LIMITS.questions})</button>\n<div className="mt-8 rounded-2xl border-2 border-foreground bg-secondary p-5 sm:p-6">
               <h3 className="font-display text-2xl">Levar para o Google Forms</h3>
               <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
                 <li>
