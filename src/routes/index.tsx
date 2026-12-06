@@ -3,7 +3,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { generateForm } from "../lib/forms.functions";
-import { LIMITS, TYPE_LABELS, formSchema, normalizeForm, type GeneratedForm, type Question } from "../lib/form-schema";
+import {
+  LIMITS,
+  TYPE_LABELS,
+  formSchema,
+  normalizeForm,
+  type GeneratedForm,
+  type Question,
+} from "../lib/form-schema";
 import { toAppsScript, toPlainText } from "../lib/apps-script";
 
 export const Route = createFileRoute("/")({
@@ -59,11 +66,16 @@ function Index() {
 
   const downloadBackup = () => {
     if (!form) return;
-    const blob = new Blob([JSON.stringify(form, null, 2)], { type: "application/json;charset=utf-8" });
+    const blob = new Blob([JSON.stringify(form, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `${(form.title || "formulario").trim().replace(/[^a-z0-9-_]+/gi, "-").slice(0, 60)}.json`;
+    anchor.download = `${(form.title || "formulario")
+      .trim()
+      .replace(/[^a-z0-9-_]+/gi, "-")
+      .slice(0, 60)}.json`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -400,13 +412,28 @@ function Index() {
                 <li>Autorize o acesso. O formulário aparece no seu Google Drive.</li>
               </ol>
               <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-                <button type="button" onClick={downloadBackup} className="rounded-lg border border-foreground px-4 py-2 font-semibold">
+                <button
+                  type="button"
+                  onClick={downloadBackup}
+                  className="rounded-lg border border-foreground px-4 py-2 font-semibold"
+                >
                   Baixar backup (.json)
                 </button>
-                <button type="button" onClick={() => importRef.current?.click()} className="rounded-lg border border-foreground px-4 py-2 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => importRef.current?.click()}
+                  className="rounded-lg border border-foreground px-4 py-2 font-semibold"
+                >
                   Restaurar backup
                 </button>
-                <input ref={importRef} type="file" accept="application/json,.json" aria-label="Selecionar backup JSON" className="hidden" onChange={(e) => void restoreBackup(e.target.files?.[0])} />
+                <input
+                  ref={importRef}
+                  type="file"
+                  accept="application/json,.json"
+                  aria-label="Selecionar backup JSON"
+                  className="hidden"
+                  onChange={(e) => void restoreBackup(e.target.files?.[0])}
+                />
                 <button
                   type="button"
                   onClick={() => copy("script", toAppsScript(form))}
@@ -433,7 +460,11 @@ function Index() {
                   Novo formulário
                 </button>
               </div>
-              {importError && <p role="alert" className="mt-3 text-sm text-destructive">{importError}</p>}
+              {importError && (
+                <p role="alert" className="mt-3 text-sm text-destructive">
+                  {importError}
+                </p>
+              )}
               {manual && (
                 <div className="mt-4">
                   <p className="text-sm">
